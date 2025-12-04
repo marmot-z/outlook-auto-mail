@@ -13,10 +13,6 @@ _sending_status = False
 _progress_count = 0
 _progress_total = 0
 
-def _is_first_monday_today() -> bool:
-    now = datetime.date.today()
-    return now.weekday() == 0 and 1 <= now.day <= 7
-
 def _split_recipients(s: str) -> Sequence[str]:
     return [p.strip() for p in s.replace(";", ",").split(",") if p.strip()]
 
@@ -41,16 +37,23 @@ def _run_interval(subject: str, body: str, to_param: Union[str, Sequence[str]], 
 
 def start_auto_with_providers():
     sched = schedule.Scheduler()
-    def job():
-        if getattr(sys, "frozen", False):
-            base = os.path.dirname(sys.executable)
-        else:
-            base = os.path.dirname(__file__)
-        path = os.path.join(base, "settings.properties")
-        data = settings_io.load_settings(path)
-        subject = (data.get("subject", "").strip())
-        body = (data.get("body", "").strip())
-        to_raw = (data.get("toEmail", "").strip())
+    if getattr(sys, "frozen", False):
+        base = os.path.dirname(sys.executable)
+    else:
+        base = os.path.dirname(__file__)
+    path = os.path.join(base, "settings.properties")
+    data = settings_io.load_settings(path)
+    subject = (data.get("subject", "").strip())
+    body = (data.get("body", "").strip())
+    to_raw = (data.get("toEmail", "").strip())
+    raw = (data.get("sendTime")).strip()
+    hh_s, mm_s = [p.strip() for p in raw.split(":", 1)]
+    hh, mm = int(hh_s), int(mm_s)
+    send_time = f"{hh:02d}:{mm:02d}"
+
+    print(f"send_time: {send_time}")
+
+    def job():    
         if not subject or not body or not to_raw:
             return
         recipients = _split_recipients(to_raw)
@@ -58,7 +61,7 @@ def start_auto_with_providers():
         repeat = int((data.get("loop", "0") or "0"))
         interval_secs = int((data.get("interval", "10") or "10"))
         threading.Thread(target=_run_interval, args=(subject, body, to_param, repeat, interval_secs), daemon=True).start()
-    sched.every().monday.at("08:56").do(job)
+    sched.every().day.at(send_time).do(job)
     def loop():
         while True:
             sched.run_pending()

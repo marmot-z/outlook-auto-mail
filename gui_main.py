@@ -35,12 +35,15 @@ class App:
         ttk.Label(frm, text="发送间隔(秒)").grid(row=4, column=0, sticky="w", pady=6)
         self.interval_var = tk.StringVar(value="10")
         ttk.Spinbox(frm, from_=1, to=10080, textvariable=self.interval_var, width=8).grid(row=4, column=1, sticky="w", pady=6)
+        ttk.Label(frm, text="发送时间(HH:MM)").grid(row=5, column=0, sticky="w", pady=6)
+        self.send_time_var = tk.StringVar(value="08:30")
+        ttk.Entry(frm, textvariable=self.send_time_var, width=10).grid(row=5, column=1, sticky="w", pady=6)
         self.countdown_label = tk.Label(frm, text="距离下次执行还剩 xx 小时 xx 分", fg="gray")
-        self.countdown_label.grid(row=5, column=0, columnspan=2, sticky="w", pady=4)
+        self.countdown_label.grid(row=6, column=0, columnspan=2, sticky="w", pady=4)
         self.status_label = tk.Label(frm, text="", fg="gray")
-        self.status_label.grid(row=6, column=0, columnspan=2, sticky="w", pady=2)
+        self.status_label.grid(row=7, column=0, columnspan=2, sticky="w", pady=2)
         btns = ttk.Frame(frm)
-        btns.grid(row=7, column=1, sticky="e")
+        btns.grid(row=8, column=1, sticky="e")
         ttk.Button(btns, text="保存", command=self.save).grid(row=0, column=0, padx=4)
         frm.columnconfigure(1, weight=1)
         frm.rowconfigure(2, weight=1)
@@ -64,6 +67,8 @@ class App:
             self.count_var.set(data["loop"])
         if "interval" in data:
             self.interval_var.set(data["interval"])
+        if "sendTime" in data:
+            self.send_time_var.set(data["sendTime"])
         self._update_countdown()
         self._update_status()
         scheduler_task.start_auto_with_providers()
@@ -80,6 +85,7 @@ class App:
             "toEmail": to_raw,
             "loop": count,
             "interval": interval,
+            "sendTime": self.send_time_var.get().strip(),
         })
         messagebox.showinfo("提示", "配置已保存")
 
@@ -89,27 +95,23 @@ class App:
             time.sleep(1)
         schedule.clear()
 
-    def _next_first_monday(self) -> datetime.datetime:
+    def _next_execute_time(self) -> datetime.datetime:
         now = datetime.datetime.now()
-        if now.month == 12:
-            y, m = now.year + 1, 1
-        else:
-            y, m = now.year, now.month + 1
-        d = datetime.date(y, m, 1)
-        offset = (0 - d.weekday()) % 7
-        fm = d + datetime.timedelta(days=offset)
-        return datetime.datetime(fm.year, fm.month, fm.day, 8, 30)
+        raw = (self.send_time_var.get() or "08:30").strip()
+        try:
+            hh, mm = [int(x) for x in raw.split(":", 1)]
+        except Exception:
+            hh, mm = 8, 30
+        return datetime.datetime(now.year, now.month, now.day, hh, mm)
 
     def _update_countdown(self):
-        target = self._next_first_monday()
+        target = self._next_execute_time()
         now = datetime.datetime.now()
         delta = (target - now).total_seconds()
-        minutes = 1 if delta <= 0 else math.ceil(delta / 60)
-        days = minutes // (60 * 24)
-        rem = minutes % (60 * 24)
-        hours = rem // 60
-        mins = rem % 60
-        self.countdown_label.config(text=f"距离下次执行还剩 {days} 天 {hours} 小时 {mins} 分")
+        minutes = 0 if delta <= 0 else math.ceil(delta / 60)
+        hours = minutes // 60
+        mins = minutes % 60
+        self.countdown_label.config(text=f"{hours} 小时 {mins} 分后开始执行发送")
         self.root.after(60 * 1000, self._update_countdown)
 
     def _update_status(self):

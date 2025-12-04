@@ -16,9 +16,8 @@ def load_settings(file_path: str) -> dict:
 
 def save_settings(file_path: str, settings: dict) -> None:
     lines = []
-    for k in ["subject", "body", "toEmail", "loop", "interval"]:
+    for k in ["subject", "body", "toEmail", "loop", "interval", "sendTime"]:
         if k in settings:
             lines.append(f"{k}={settings[k]}\n")
     with open(file_path, "w", encoding="utf-8") as f:
         f.writelines(lines)
-
