@@ -111,7 +111,7 @@ class App:
         minutes = 0 if delta <= 0 else math.ceil(delta / 60)
         hours = minutes // 60
         mins = minutes % 60
-        self.countdown_label.config(text=f"{hours} 小时 {mins} 分后开始执行发送")
+        self.countdown_label.config(text=f"{hours} 小时 {mins} 分后开始执行发送（超过 {self.send_time_var.get()} 后不执行）")
         self.root.after(60 * 1000, self._update_countdown)
 
     def _update_status(self):
