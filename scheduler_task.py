@@ -7,6 +7,7 @@ from typing import Sequence, Union
 import os
 import settings_io
 from email_send import send_email
+import sys
 
 _sending_status = False
 _progress_count = 0
@@ -23,6 +24,7 @@ def _run_interval(subject: str, body: str, to_param: Union[str, Sequence[str]], 
     global _sending_status
     global _progress_count, _progress_total
     _sending_status = True
+    print("开始发送邮件")
     try:
         count = 0
         _progress_count = 0
@@ -40,21 +42,23 @@ def _run_interval(subject: str, body: str, to_param: Union[str, Sequence[str]], 
 def start_auto_with_providers():
     sched = schedule.Scheduler()
     def job():
-        if _is_first_monday_today():
+        if getattr(sys, "frozen", False):
+            base = os.path.dirname(sys.executable)
+        else:
             base = os.path.dirname(__file__)
-            path = os.path.join(base, "settings.properties")
-            data = settings_io.load_settings(path)
-            subject = (data.get("subject", "").strip())
-            body = (data.get("body", "").strip())
-            to_raw = (data.get("toEmail", "").strip())
-            if not subject or not body or not to_raw:
-                return
-            recipients = _split_recipients(to_raw)
-            to_param: Union[str, Sequence[str]] = recipients[0] if len(recipients) == 1 else recipients            
-            repeat = int((data.get("loop", "0") or "0"))
-            interval_secs = int((data.get("interval", "10") or "10"))
-            threading.Thread(target=_run_interval, args=(subject, body, to_param, repeat, interval_secs), daemon=True).start()
-    sched.every().monday.at("08:30").do(job)
+        path = os.path.join(base, "settings.properties")
+        data = settings_io.load_settings(path)
+        subject = (data.get("subject", "").strip())
+        body = (data.get("body", "").strip())
+        to_raw = (data.get("toEmail", "").strip())
+        if not subject or not body or not to_raw:
+            return
+        recipients = _split_recipients(to_raw)
+        to_param: Union[str, Sequence[str]] = recipients[0] if len(recipients) == 1 else recipients
+        repeat = int((data.get("loop", "0") or "0"))
+        interval_secs = int((data.get("interval", "10") or "10"))
+        threading.Thread(target=_run_interval, args=(subject, body, to_param, repeat, interval_secs), daemon=True).start()
+    sched.every().monday.at("08:56").do(job)
     def loop():
         while True:
             sched.run_pending()

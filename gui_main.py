@@ -10,11 +10,12 @@ from email_send import send_email
 import scheduler_task
 import os
 import settings_io
+import sys
 
 class App:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Outlook 自动邮件")
+        self.root.title("auto email")
         frm = ttk.Frame(root, padding=10)
         frm.grid(sticky="nsew")
         root.columnconfigure(0, weight=1)
@@ -46,7 +47,10 @@ class App:
         self._stop_event = threading.Event()
         self._worker = None
         self._executed = 0
-        base = os.path.dirname(__file__)
+        if getattr(sys, "frozen", False):
+            base = os.path.dirname(sys.executable)
+        else:
+            base = os.path.dirname(__file__)
         self._settings_path = os.path.join(base, "settings.properties")
         data = settings_io.load_settings(self._settings_path)
         if "subject" in data:
@@ -101,9 +105,11 @@ class App:
         now = datetime.datetime.now()
         delta = (target - now).total_seconds()
         minutes = 1 if delta <= 0 else math.ceil(delta / 60)
-        hours = minutes // 60
-        mins = minutes % 60
-        self.countdown_label.config(text=f"距离下次执行还剩 {hours} 小时 {mins} 分")
+        days = minutes // (60 * 24)
+        rem = minutes % (60 * 24)
+        hours = rem // 60
+        mins = rem % 60
+        self.countdown_label.config(text=f"距离下次执行还剩 {days} 天 {hours} 小时 {mins} 分")
         self.root.after(60 * 1000, self._update_countdown)
 
     def _update_status(self):
