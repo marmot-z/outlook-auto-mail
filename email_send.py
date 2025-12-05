@@ -1,8 +1,14 @@
 from typing import Sequence, Union
 import platform
+from pathlib import Path
 
 
-def send_email(subject: str, body: str, to: Union[str, Sequence[str]]) -> None:
+def send_email(
+    subject: str,
+    body: str,
+    to: Union[str, Sequence[str]],
+    attachment_path: Union[str, None] = None,
+) -> None:
     """使用 Outlook 发送邮件（依赖 pywin32）。
 
     参数由外部传入：
@@ -23,4 +29,12 @@ def send_email(subject: str, body: str, to: Union[str, Sequence[str]]) -> None:
 
     recipients = to if isinstance(to, str) else ";".join(to)
     mail.Subject, mail.Body, mail.To = subject, body, recipients
+    if attachment_path:
+        p = Path(attachment_path)
+        if not p.is_file():
+            raise FileNotFoundError(f"附件不存在或不是文件：{attachment_path}")
+        try:
+            mail.Attachments.Add(str(p))
+        except Exception as e:
+            raise RuntimeError(f"添加附件失败：{attachment_path}") from e
     mail.Send()
